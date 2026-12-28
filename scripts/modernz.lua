@@ -985,7 +985,7 @@ local function set_osc_styles()
         tooltip_box = "{\\1c&H" .. osc_color_convert(user_opts.osc_color) .. "&}",
         speed = "{\\bord1\\1c&H" .. osc_color_convert(user_opts.side_buttons_color) .. "&\\3c&H0&\\fs" .. user_opts.speed_font_size .. "\\fn" .. ui_font.regular .. "}",
         volumebar_bg = "{\\1c&H999999&}",
-        volumebar_fg = "{\\blur1\\bord1\\1c&H" .. osc_color_convert(user_opts.side_buttons_color) .. "&}",
+        volumebar_fg = "{\\blur0\\bord0\\1c&HFFFFFF&}",
         control_1 = "{\\1c&H" .. osc_color_convert(user_opts.playpause_color) .. "&\\fs" .. playpause_size .. "}",
         control_2 = "{\\1c&H" .. osc_color_convert(user_opts.middle_buttons_color) .. "&\\fs" .. midbuttons_size .. "}",
         control_3 = "{\\1c&H" .. osc_color_convert(user_opts.side_buttons_color) .. "&\\fs" .. sidebuttons_size .. "}",
@@ -1648,14 +1648,14 @@ local GLASS_SHADER = [==[
 //!HOOK OUTPUT
 //!BIND HOOKED
 //!SAVE MZG_A
-//!WIDTH HOOKED.w 270 * HOOKED.h /
-//!HEIGHT 270
+//!WIDTH HOOKED.w 135 * HOOKED.h /
+//!HEIGHT 135
 //!WHEN mzg_on
 //!DESC [ModernZ] glass: downscale
 // a fixed 270 rows, so the frost looks the same at any window size
 vec4 hook() {
     // box filter over the source texels under this one, two by two with bilinear taps
-    int n = clamp(int(ceil(HOOKED_size.y / 540.0)), 1, 8);
+    int n = clamp(int(ceil(HOOKED_size.y / 1080.0)), 1, 2);
     vec4 sum = vec4(0.0);
     for (int y = 0; y < n; y++) {
         for (int x = 0; x < n; x++) {
@@ -1676,10 +1676,10 @@ vec4 hook() {
 vec4 hook() {
     // gaussian, sigma 3 texels (about 12 px at 1080p), as 11 bilinear taps: frosted lightly,
     // so the picture stays recognizable through the clear glass
-    const float w[6] = float[](0.13304, 0.23238, 0.13539, 0.05118, 0.01254, 0.00199);
-    const float o[6] = float[](0.0, 1.4584, 3.4040, 5.3518, 7.3029, 9.2582);
+    const float w[3] = float[](0.227027, 0.316216, 0.070270);
+    const float o[3] = float[](0.0, 1.384615, 3.230769);
     vec4 c = MZG_A_tex(MZG_A_pos) * w[0];
-    for (int i = 1; i < 6; i++) {
+    for (int i = 1; i < 3; i++) {
         vec2 d = vec2(o[i] * MZG_A_pt.x, 0.0);
         c += (MZG_A_tex(MZG_A_pos + d) + MZG_A_tex(MZG_A_pos - d)) * w[i];
     }
@@ -1694,10 +1694,10 @@ vec4 hook() {
 //!WHEN mzg_on
 //!DESC [ModernZ] glass: vertical blur
 vec4 hook() {
-    const float w[6] = float[](0.13304, 0.23238, 0.13539, 0.05118, 0.01254, 0.00199);
-    const float o[6] = float[](0.0, 1.4584, 3.4040, 5.3518, 7.3029, 9.2582);
+    const float w[3] = float[](0.227027, 0.316216, 0.070270);
+    const float o[3] = float[](0.0, 1.384615, 3.230769);
     vec4 c = MZG_B_tex(MZG_B_pos) * w[0];
-    for (int i = 1; i < 6; i++) {
+    for (int i = 1; i < 3; i++) {
         vec2 d = vec2(0.0, o[i] * MZG_B_pt.y);
         c += (MZG_B_tex(MZG_B_pos + d) + MZG_B_tex(MZG_B_pos - d)) * w[i];
     }
@@ -1774,12 +1774,12 @@ vec4 hook() {
     vec3 g = MZG_C_tex(q).rgb;
     // menus are regular glass, frostier than the clear controls: a ring of taps widens the blur
     if (frost > 0.0) {
-        vec3 ring = vec3(0.0);
-        for (int i = 0; i < 8; i++) {
-            float an = 0.7854 * float(i) + 0.3927;
-            ring += MZG_C_tex(q + vec2(cos(an), sin(an)) * 4.5 * MZG_C_pt).rgb;
-        }
-        g = mix(g, (g + ring) / 9.0, frost);
+        vec2 fp = 4.2 * MZG_C_pt;
+        vec3 ring = MZG_C_tex(q + vec2(fp.x, fp.y)).rgb
+                  + MZG_C_tex(q + vec2(-fp.x, fp.y)).rgb
+                  + MZG_C_tex(q + vec2(fp.x, -fp.y)).rgb
+                  + MZG_C_tex(q + vec2(-fp.x, -fp.y)).rgb;
+        g = mix(g, (g + ring) * 0.2, frost);
     }
 
     // vibrancy
@@ -1788,9 +1788,7 @@ vec4 hook() {
 
     // legibility: the brighter the picture around it, the deeper the glass (measured over an
     // area, so a bright spot stays brighter than what is around it); dark ones a faint lift
-    vec2 o = 10.0 * MZG_C_pt;
-    float under = dot(MZG_C_tex(q).rgb + MZG_C_tex(q + vec2(o.x, 0.0)).rgb + MZG_C_tex(q - vec2(o.x, 0.0)).rgb
-                      + MZG_C_tex(q + vec2(0.0, o.y)).rgb + MZG_C_tex(q - vec2(0.0, o.y)).rgb, luma) / 5.0;
+    float under = l;
     g = g * (1.0 - mzg_tone * 0.52 * smoothstep(0.30, 1.0, under)) + mzg_tone * 0.035 * (1.0 - under);
 
     // the rounded edge darkens toward the rim, so the shape holds over bright pictures
@@ -1798,11 +1796,8 @@ vec4 hook() {
 
     // light: a hairline along the rim, brightest where it faces the light (upper left) and
     // where the light leaves again (lower right), and a soft glow across the rounded edge
-    float f = dot(n, vec2(-0.6, -0.8));
-    float lit = 0.25 + 0.75 * max(f, 0.0) * max(f, 0.0) + 0.45 * max(-f, 0.0) * max(-f, 0.0);
-    float line = exp(-2.0 * (d + 0.8) * (d + 0.8));
-    g += alpha * mzg_lens * lit * (1.05 * line + 0.10 * e * e * e);
-
+    float line = exp(-2.2 * (d + 0.7) * (d + 0.7));
+    g += vec3(1.0) * (alpha * mzg_lens * 0.16 * line);
     float m = clamp(0.5 - d, 0.0, 1.0) * mzg_strength * alpha;
     return vec4(mix(c.rgb, g, m), c.a);
 }
@@ -4237,6 +4232,122 @@ end
 
 -- glass surface made of layout boxes, so it fades with the OSC: a soft shadow, the
 -- tinted fill, a sheen that fades down from the top, a thin edge that is brighter on top
+local function glass_bubble(name, cx, cy, d, group)
+    -- Mode YouTube Clean : icônes nues sans bulle (0 calque libass supplémentaire)
+    if true then return end
+    local r = d / 2
+    local function layer_elem(suffix, layer)
+        new_element(name .. suffix, "box")
+        local lo = add_layout(name .. suffix)
+        lo.geometry = {x = cx, y = cy, an = 5, w = d, h = d}
+        lo.layer = layer
+        lo.group = group
+        return lo
+    end
+
+    -- Minimal Liquid: 4 razor-clean layers by default (~43% fewer libass elements)
+    if false then
+        local sh = layer_elem("_bsh", 13)
+        sh.geometry.y = cy + 2.5
+        sh.box.radius = r
+        sh.style = "{\\blur4\\bord0\\shad0\\1c&H000000&}"
+        sh.alpha[1] = 0xFF
+    end
+
+    if false then
+        local depth = layer_elem("_bdepth", 13)
+        depth.box.radius = r
+        depth.style = string.format(
+            "{\\blur0\\bord0\\shad0\\1c&H000000&\\clip(%f,%f,%f,%f)}",
+            cx - r - 1, cy + r * 0.08, cx + r + 1, cy + r + 1
+        )
+        depth.alpha[1] = 0xDE
+    end
+
+    local bg = layer_elem("_bg", 14)
+    bg.box.radius = r
+    bg.style = "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&}"
+    bg.alpha[1] = 0xFF
+
+    if false then
+        local dome = layer_elem("_bdome", 14)
+        dome.geometry = {x = cx, y = cy - d * 0.17, an = 5, w = d * 0.76, h = d * 0.42}
+        dome.box.radius = d * 0.21
+        dome.style = "{\\blur0.9\\bord0\\shad0\\1c&HFFFFFF&}"
+        dome.alpha[1] = 0xE6
+    end
+
+    local ring = layer_elem("_bring", 15)
+    ring.box.radius = r
+    ring.box.ring = 0.8
+    ring.style = "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&}"
+    ring.alpha[1] = 0xFF
+
+    if false then
+        local top = layer_elem("_btop", 16)
+        top.geometry = {x = cx, y = cy - r + d * 0.16, an = 5, w = d * 0.44, h = d * 0.13}
+        top.box.radius = d * 0.065
+        top.style = "{\\blur0.8\\bord0\\shad0\\1c&HFFFFFF&}"
+        top.alpha[1] = 0xFF
+
+        local dot = layer_elem("_bdot", 16)
+        dot.geometry = {x = cx - d * 0.19, y = cy - r + d * 0.26, an = 5, w = math.max(2.2, d * 0.09), h = math.max(1.8, d * 0.065)}
+        dot.box.radius = math.max(0.9, d * 0.032)
+        dot.style = "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&}"
+        dot.alpha[1] = 0xFF
+    end
+
+    if false then
+        local bot = layer_elem("_bbot", 16)
+        bot.box.radius = r
+        bot.box.ring = 0.85
+        bot.style = string.format(
+            "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&\\clip(%f,%f,%f,%f)}",
+            cx - r * 0.62, cy + r * 0.60, cx + r * 0.62, cy + r + 1
+        )
+        bot.alpha[1] = 0xFF
+    end
+end
+
+local function glass_pill(name, x, cy, w, h, active, group)
+    local r = h / 2
+    local bg_color = active and "FFFFFF" or "0D0A0A"
+    local edge_color = active and "FFFFFF" or "FFFFFF"
+
+    new_element(name .. "_bg", "box")
+    local lo = add_layout(name .. "_bg")
+    lo.geometry = {x = x, y = cy, an = 4, w = w, h = h}
+    lo.layer = 14
+    lo.group = group
+    lo.box.radius = r
+    lo.style = "{\\blur0\\bord0\\shad0\\1c&H" .. bg_color .. "&}"
+    lo.alpha[1] = active and 0xC2 or 0xDB
+
+    if active and false then
+        new_element(name .. "_pglow", "box")
+        local gl = add_layout(name .. "_pglow")
+        gl.geometry = {x = x, y = cy, an = 4, w = w, h = h}
+        gl.layer = 13
+        gl.group = group
+        gl.box.radius = r
+        gl.box.ring = 1.4
+        gl.style = "{\\blur3\\bord0\\shad0\\1c&H" .. bg_color .. "&}"
+        gl.alpha[1] = 0x86
+    end
+
+    if false then
+        new_element(name .. "_pring", "box")
+        local rl = add_layout(name .. "_pring")
+        rl.geometry = {x = x, y = cy, an = 4, w = w, h = h}
+        rl.layer = 15
+        rl.group = group
+        rl.box.radius = r
+        rl.box.ring = 0.8
+        rl.style = "{\\blur0\\bord0\\shad0\\1c&H" .. edge_color .. "&}"
+        rl.alpha[1] = active and 0xC2 or 0xFF
+    end
+end
+
 local function glass_panel(name, x, y, w, h, r, group)
     local lo
     local function part(suffix, layer)
@@ -4248,36 +4359,56 @@ local function glass_panel(name, x, y, w, h, r, group)
         lo.box.radius = r
         return lo
     end
-    -- the shader casts an adaptive shadow when it runs; otherwise a soft static one
+
     if user_opts.glass_shadow and not glass_blur_active() then
         lo = part("_shadow", 7)
         lo.geometry.y = y + 6
         lo.style = "{\\blur20\\bord0\\shad0\\1c&H000000&}"
         lo.alpha[1] = 0xB8
     end
+
+    -- 1. Smoked liquid glass fill
     lo = part("_bg", 8)
-    lo.style = "{\\blur0\\bord0\\shad0\\1c&H" .. osc_color_convert(glass_look.color) .. "&}"
+    lo.style = "{\\blur0\\bord0\\shad0\\1c&H0D0A0A&}"
     lo.alpha[1] = glass_fill_alpha()
 
-    -- hairline edge, and the light catching its top (the shader lights the rim itself)
-    local edge = glass_edge_width()
-    lo = part("_edge", 9)
-    lo.style = "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&}"
-    lo.box.ring = edge
-    lo.alpha[1] = opacity_alpha(glass_look.edge)
-    if not glass_look.contrast and not glass_lit() then
-        local cut = math.min(r, h / 2)
-        lo = part("_rim", 9)
-        lo.style = string.format("{\\blur0.5\\bord0\\shad0\\1c&HFFFFFF&\\clip(%f,%f,%f,%f)}", x - 2, y - 2, x + w + 2, y + cut * 0.5)
+    local edge = math.max(0.8, glass_edge_width())
+    if false then
+        lo = part("_glow", 8)
+        lo.style = "{\\blur2\\bord0\\shad0\\1c&HFFFFFF&}"
+        lo.box.ring = edge * 1.4
+        lo.alpha[1] = 0xFF
+    end
+
+    if false then
+        lo = part("_edge", 9)
+        lo.style = "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&}"
         lo.box.ring = edge
-        lo.alpha[1] = 0x8C
-        lo = part("_rim2", 9)
-        lo.style = string.format("{\\blur0.5\\bord0\\shad0\\1c&HFFFFFF&\\clip(%f,%f,%f,%f)}", x - 2, y + cut * 0.5, x + w + 2, y + cut)
+        lo.alpha[1] = opacity_alpha(glass_look.edge)
+    end
+
+    -- 2. Whisper-thin white top hairline
+    if true then
+        lo = part("_rim_top", 9)
+        lo.style = string.format(
+            "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&\\clip(%f,%f,%f,%f)}",
+            x - 1, y - 1, x + w + 1, y + h * 0.52
+        )
         lo.box.ring = edge
-        lo.alpha[1] = 0xC4
+        lo.alpha[1] = 0xE6
+    end
+
+    -- 3. Bottom accent hairline (disabled in clean YouTube mode)
+    if false then
+        lo = part("_rim_accent", 9)
+        lo.style = string.format(
+            "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&\\clip(%f,%f,%f,%f)}",
+            x - 1, y + h * 0.48, x + w + 1, y + h + 1
+        )
+        lo.box.ring = edge
+        lo.alpha[1] = 0xFF
     end
 end
-
 -- Window controls on glass: a floating pill at the top right (and the title in its own
 -- pill at the top left), matching the bottom panel
 local function glass_window_controls()
@@ -4669,42 +4800,37 @@ layouts["default"] = function ()
     local function place(it, x)
         local name, w, _, style = it[1], it[2], it[3], it[4]
         if name == "volumebar" then
+            local vx, vw = x + 6, math.max(36, w - 8)
             ne = new_element("volumebarbg", "box")
             lo = add_layout("volumebarbg")
-            lo.geometry = {x = x, y = cy, an = 4, w = w, h = 4}
+            lo.geometry = {x = vx, y = cy, an = 4, w = vw, h = 3}
             lo.layer = 15
-            lo.alpha[1] = 0xB4
-            lo.style = user_opts.volumebar_match_seek_color and osc_styles.seekbar_bg or "{\\1c&HFFFFFF&}"
-            lo.box.radius = 2
+            lo.alpha[1] = 0xCC
+            lo.style = "{\\blur0\\bord0\\shad0\\1c&HFFFFFF&}"
+            lo.box.radius = 1.5
 
             lo = add_layout("volumebar")
-            lo.geometry = {x = x, y = cy, an = 4, w = w, h = 12}
+            lo.geometry = {x = vx, y = cy, an = 4, w = vw, h = 9}
             lo.style = user_opts.volumebar_match_seek_color and osc_styles.seekbar_fg or osc_styles.volumebar_fg
-            lo.slider.handle_color = user_opts.volumebar_match_seek_color and user_opts.seekbarfg_color or user_opts.side_buttons_color
-            lo.slider.gap = 4
-            lo.slider.radius = 2
+            lo.slider.handle_color = "#FFFFFF"
+            lo.slider.handle_border = ""
+            lo.slider.gap = 3
+            lo.slider.radius = 1.5
             lo.slider.tooltip_an = 2
             return
         end
         local pill = name == "x_anime" or name == "x_fps"
         if pill then
-            new_element(name .. "_bg", "box")
-            lo = add_layout(name .. "_bg")
-            lo.geometry = {x = x, y = cy, an = 4, w = w, h = 30}
-            lo.layer = 15
-            lo.alpha[1] = 0xE4
-            lo.style = "{\\1c&HFFFFFF&}"
-            lo.box.radius = 15
-        end
-        if not pill and name ~= "cache_info" then
-            local d = name == "play_pause" and 44 or btn
-            new_element(name .. "_bg", "box")
-            lo = add_layout(name .. "_bg")
-            lo.geometry = {x = x + w / 2, y = cy, an = 5, w = d, h = d}
-            lo.layer = 15
-            lo.alpha[1], lo.alpha[3] = 0xE6, 0xB8
-            lo.style = "{\\1c&HFFFFFF&\\3c&HFFFFFF&\\bord1}"
-            lo.box.radius = d / 2
+            local active = (name == "x_anime" and (function()
+                for _, f in ipairs(mp.get_property_native("glsl-shaders") or {}) do
+                    if f:find("Anime4K") then return true end
+                end
+                return false
+            end)()) or (name == "x_fps" and mp.get_property_native("interpolation") == true)
+            glass_pill(name, x, cy, w, 26, active, "bottom")
+        elseif name ~= "cache_info" then
+            local d = name == "play_pause" and 40 or 34
+            glass_bubble(name, x + w / 2, cy, d, "bottom")
         end
         lo = add_layout(name)
         if name == "cache_info" then
@@ -5929,8 +6055,15 @@ local function osc_init()
     ne.hover_color = user_opts.windowcontrols_max_hover
     ne.hover_radius = 0
     ne.hover_pad = 0
-    ne.content = (state.window_maximized or state.fullscreen) and icons.window.unmaximize or icons.window.maximize
-    ne.eventresponder["mbtn_left_up"] = function () mp.commandv("cycle", (state.fullscreen and "fullscreen" or "window-maximized")) end
+    ne.content = state.fullscreen and icons.window.unmaximize or icons.window.maximize
+    ne.eventresponder["mbtn_left_up"] = function ()
+        if state.fullscreen then
+            mp.commandv("set", "fullscreen", "no")
+            mp.commandv("set", "window-maximized", "yes")
+        else
+            mp.commandv("set", "fullscreen", "yes")
+        end
+    end
 
     local function truncate_title(title, max_w, style)
         if not max_w or max_w <= 0 or estimate_text_width(title, style) <= max_w then return title end
@@ -6311,14 +6444,33 @@ local function osc_init()
     button("x_fps", "FPS", "Frame interpolation", function () mp.command("script-message cycle_interp") end,
         function () return mp.get_property_native("interpolation") == true end)
     button("x_cut", glyph("x_cut", "m 3 6 b 3 2 9 2 9 6 b 9 10 3 10 3 6 m 3 18 b 3 14 9 14 9 18 b 9 22 3 22 3 18 m 7 9 l 9 7 l 22 17 l 20 19 m 7 15 l 20 5 l 22 7 l 9 17"),
-        "A-B loop (start / end / clear)", function () mp.command("ab-loop") end)
+        "Boucle A-B (clic droit : capture sans glass)", function () mp.command("ab-loop") end)
+    elements["x_cut"].eventresponder["mbtn_mid_up"] = function () mp.command("set ab-loop-a no; set ab-loop-b no; show-text 'Boucle A-B effacée'") end
+    elements["x_cut"].eventresponder["mbtn_right_up"] = function ()
+        if glass_blur and glass_blur.screenshot then glass_blur.screenshot("screenshot video")
+        else mp.command("osd-msg screenshot video") end
+    end
     button("x_info", function ()
         local w, h = mp.get_property_number("width"), mp.get_property_number("height")
         if not w or not h then return "" end
+        local parts = {}
+        local vp = mp.get_property_native("video-params") or {}
+        if vp.gamma == "pq" or vp.gamma == "hlg" then parts[#parts + 1] = "HDR" end
+        parts[#parts + 1] = string.format("%d x %d", w, h)
+        parts[#parts + 1] = string.format("%.2f:1", w / h)
         local fps = mp.get_property_number("container-fps")
-        return string.format("%d x %d  |  %.2f:1", w, h, w / h)
-            .. (fps and string.format("  |  %.3f FPS", fps) or "")
-    end, nil, function () mp.command("script-binding stats/display-stats-toggle") end)
+        if fps then parts[#parts + 1] = string.format("%.3f FPS", fps) end
+        local spd = mp.get_property_number("speed") or 1
+        if math.abs(spd - 1) > 0.01 then parts[#parts + 1] = string.format("%.2fx", spd) end
+        local rem = mp.get_property_number("playtime-remaining")
+        if rem and rem > 0 then
+            parts[#parts + 1] = "Fin " .. os.date("%H:%M", os.time() + math.floor(rem / spd))
+        end
+        return table.concat(parts, "  |  ")
+    end, "Stats (molette : vitesse, clic droit : 1.0x)", function () mp.command("script-binding stats/display-stats-toggle") end)
+    elements["x_info"].eventresponder["wheel_up_press"] = function () mp.command("osd-msg add speed 0.1") end
+    elements["x_info"].eventresponder["wheel_down_press"] = function () mp.command("osd-msg add speed -0.1") end
+    elements["x_info"].eventresponder["mbtn_right_up"] = function () mp.command("osd-msg set speed 1") end
 
     --seekbar
     ne = new_element("seekbar", "slider")
@@ -7128,6 +7280,14 @@ mp.register_event("shutdown", function()
     mp.del_property("user-data/osc")
 end)
 mp.register_event("file-loaded", function()
+    if not mp.get_property_bool("fullscreen") then
+        mp.commandv("set", "window-maximized", "yes")
+        mp.add_timeout(0.06, function()
+            if not mp.get_property_bool("fullscreen") and not mp.get_property_bool("window-maximized") then
+                mp.commandv("set", "window-maximized", "yes")
+            end
+        end)
+    end
     is_image() -- check if file is an image
     state.file_loaded = true
     check_path_url()
@@ -7171,7 +7331,13 @@ mp.observe_property("seeking", "native", function(_, seeking)
         reset_timeout()
     end
 end)
+local mpvsk_prev_fs = mp.get_property_bool("fullscreen", false)
 observe_cached("fullscreen", function ()
+    local now_fs = mp.get_property_bool("fullscreen", false)
+    if mpvsk_prev_fs and not now_fs then
+        mp.commandv("set", "window-maximized", "yes")
+    end
+    mpvsk_prev_fs = now_fs
     state.marginsREQ = true
     request_init_resize()
 end)
