@@ -1,0 +1,15 @@
+icc-profile-auto=no
+contrast=5.000000
+hue=0.000000
+sub-pos=100.000000
+volume=78.000000
+autofit=60%x0
+secondary-sub-pos=0.000000
+brightness=0.000000
+osd-font-size=14.000000
+osd-level=1
+sub-scale=1.000000
+osd-align-x=right
+gamma=0.000000
+video-sync=audio
+saturation=3.000000

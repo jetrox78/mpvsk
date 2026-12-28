@@ -1,0 +1,36 @@
+mpvsk Skin - YouTube Clean Edition (ultra-minimaliste & fluide)
+================================================================
+
+1. Fermez mpv.exe s'il est ouvert.
+2. Extrayez les fichiers ci-dessous directement dans le dossier de votre
+   configuration mpv (celui qui contient mpv.conf) :
+     - scripts/modernz.lua
+     - scripts/seek_osd.lua
+     - script-opts/modernz.conf
+     - script-opts/menu_style.conf
+     - mpv.conf
+     - input.conf
+3. Acceptez de remplacer les fichiers existants.
+4. Relancez mpv.exe.
+
+Style YouTube Clean & fluidité maximale :
+  - Icônes nues sans bulles (0 calque libass supplémentaire = 0 lag)
+  - Barre épurée (osc_height=48, seekbar fine rouge/accent sans halo, scrim sombre)
+  - fade_blur_strength=0 + osc_fade_strength=0 + window_fade_blur_strength=0
+  - tick_delay_follow_display_fps=no (plafonné à 60 Hz) + shadow_blur=0
+  - Barre volume fine corrigée (sans disque cyan à gauche)
+
+Overlays style YouTube (scripts/seek_osd.lua) :
+  - Flèche droite / gauche (maintien fluide) : pilule sombre ±5s,
+    3 chevrons blancs en vague, timecode aérien & micro-ligne de progression
+  - Shift+flèches : skip de ±30s
+  - Flèche haut / bas (maintien fluide) : volume ±5% avec barre lissée à 60fps
+    (la molette garde son comportement habituel)
+  - 0% CPU hors animation (le timer s'arrête dès que les bulles disparaissent)
+
+Plein écran fenêtré & sans bordures :
+  - Démarre toujours en plein écran fenêtré (border=no + window-maximized=yes + auto-window-resize=no)
+  - Bouton Agrandir en haut à droite : bascule en vrai plein écran sans bordures
+  - Échap / F / double-clic : quitte le vrai plein écran et revient en plein écran fenêtré
+
+Sections patchées dans modernz.lua : GLSL glass 135p (4x moins de pixels) | GLSL downscale 4K allégé | GLSL blur 5-tap + menu 4-tap | GLSL legibility 1-tap | GLSL bordure neutre minimaliste | YouTube Clean (icônes nues + panneau épuré) | place() (boutons bulles & pilules) | volumebar_fg (barre cyan nette) | volumebar (ligne fine 3px) | x_cut (capture propre & effacement A-B) | x_info (HDR, heure de fin, molette vitesse) | bouton agrandir -> plein écran sans bordures | démarrage plein écran fenêtré forcé | sortie fullscreen -> plein écran fenêtré
